@@ -613,7 +613,7 @@ fn favorites_click(c: &Client, screen: &str) {
     let x = cx * st.window[0] as f32 / cw;
     let y = cy * st.window[1] as f32 / ch;
     // Approximate the HUD panel pinned to the bottom-left corner.
-    let bx = st.window[0] as f32 * 0.01;
+    let bx = st.window[0] as f32 * 0.83;
     let by = st.window[1] as f32 * 0.50;
     let bsx = st.window[0] as f32 * 0.16;
     let bsy = st.window[1] as f32 * 0.42;
@@ -773,7 +773,7 @@ fn init(r: &mut Registry) {
     r.edit(&INVENTORY_MENU).on_tick(quick_craft_tick);
 
     // Bottom-right HUD toggle button for favorites visibility
-    r.hud_element(&FAV_TOGGLE_ELEMENT, hud_anchor::BOTTOM_RIGHT, 0, |ui| {
+    r.hud_element(&FAV_TOGGLE_ELEMENT, hud_anchor::BOTTOM_RIGHT, 1, |ui| {
         let last_screen = state().last_screen.clone();
         if last_screen != "core:menu" {
             return;
@@ -801,7 +801,7 @@ fn init(r: &mut Registry) {
 
     // Favorites grid pinned to the bottom-left corner of the screen. HUD widgets receive no
     // mouse input; clicks are hit-tested in `client_frame`.
-    r.hud_element(&FAV_GRID_ELEMENT, hud_anchor::BOTTOM_LEFT, 0, |ui| {
+    r.hud_element(&FAV_GRID_ELEMENT, hud_anchor::BOTTOM_RIGHT, 0, |ui| {
         let (favorites, fav_page, show) = {
             let st = state();
             (st.favorites.clone(), st.fav_page, st.show_favorites)
