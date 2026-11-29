@@ -13,9 +13,9 @@ use std::time::Instant;
 declare_mod!(deps: ["base"], init: init);
 
 const COLUMNS: usize = 5;
-const ROWS: usize = 6;
+const ROWS: usize = 8;
 const PER_PAGE: usize = COLUMNS * ROWS;
-const SLOT: f32 = 22.0;
+const SLOT: f32 = 32.0;
 const GAP: f32 = 2.0;
 const PAD: f32 = 4.0;
 const GRID_W: f32 = COLUMNS as f32 * SLOT + (COLUMNS as f32 - 1.0) * GAP;
@@ -800,10 +800,63 @@ fn init(r: &mut Registry) {
             .gap(GAP)
             .w(if show_fav_col { WIDE_PANEL_W } else { PANEL_W });
         ui.panel("sidebar", panel_style, |ui| {
+            // Favorites column (left, same size as the search grid).
+            if show_fav_col {
+                ui.column(S::column().gap(GAP).w(GRID_W), |ui| {
+                    ui.text("jei_sidebar.favorites");
+                    ui.column(S::column().gap(GAP).w(GRID_W), |ui| {
+                        for row in 0..ROWS {
+                            ui.row(S::row().gap(GAP).w(GRID_W).h(SLOT), |ui| {
+                                for col in 0..COLUMNS {
+                                    let idx = fav_start + row * COLUMNS + col;
+                                    match favorites.get(idx) {
+                                        Some(&id) => make_item_button(ui, id),
+                                        None => {
+                                            ui.column(S::default().size(SLOT, SLOT), |_| {});
+                                        }
+                                    }
+                                }
+                            });
+                        }
+                    });
+                    ui.row(S::row().gap(GAP).w(GRID_W).h(SLOT), |ui| {
+                        ui.button(
+                            "jei_sidebar.prev",
+                            S::default().size(SLOT, SLOT).pad(1.0).disabled(fav_page == 0),
+                            move |_| {
+                                let mut st = state();
+                                if st.fav_page > 0 {
+                                    st.fav_page -= 1;
+                                    st.rebuild = true;
+                                }
+                            },
+                        );
+                        ui.spacer();
+                        ui.text_styled(
+                            S::default().no_wrap(),
+                            "jei_sidebar.page",
+                            &[Arg::Int((fav_page + 1) as i64), Arg::Int(total_fav_pages as i64)],
+                        );
+                        ui.spacer();
+                        ui.button(
+                            "jei_sidebar.next",
+                            S::default().size(SLOT, SLOT).pad(1.0).disabled(fav_page + 1 >= total_fav_pages),
+                            move |_| {
+                                let mut st = state();
+                                if st.fav_page + 1 < total_fav_pages {
+                                    st.fav_page += 1;
+                                    st.rebuild = true;
+                                }
+                            },
+                        );
+                    });
+                });
+            }
+
             // Search grid column.
             ui.column(S::column().gap(GAP).w(GRID_W), |ui| {
                 // Search
-                ui.input(&search, 64, S::column().class("input").w(GRID_W).h(18.0), move |_, text| {
+                ui.input(&search, 64, S::column().class("input").w(GRID_W).h(24.0), move |_, text| {
                     let mut st = state();
                     st.search = text.to_string();
                     st.page = 0;
@@ -870,59 +923,6 @@ fn init(r: &mut Registry) {
                 });
             });
 
-            // Favorites grid (shown when non-empty and visible), right column
-            if show_fav_col {
-                ui.column(S::column().gap(GAP).w(GRID_W), |ui| {
-                    ui.text("jei_sidebar.favorites");
-                    ui.column(S::column().gap(GAP).w(GRID_W), |ui| {
-                        for row in 0..ROWS {
-                            ui.row(S::row().gap(GAP).w(GRID_W).h(SLOT), |ui| {
-                                for col in 0..COLUMNS {
-                                    let idx = fav_start + row * COLUMNS + col;
-                                    match favorites.get(idx) {
-                                        Some(&id) => make_item_button(ui, id),
-                                        None => {
-                                            ui.column(S::default().size(SLOT, SLOT), |_| {});
-                                        }
-                                    }
-                                }
-                            });
-                        }
-                    });
-                    // Favorites pagination
-                    ui.row(S::row().gap(GAP).w(GRID_W).h(SLOT), |ui| {
-                        ui.button(
-                            "jei_sidebar.prev",
-                            S::default().size(SLOT, SLOT).pad(1.0).disabled(fav_page == 0),
-                            move |_| {
-                                let mut st = state();
-                                if st.fav_page > 0 {
-                                    st.fav_page -= 1;
-                                    st.rebuild = true;
-                                }
-                            },
-                        );
-                        ui.spacer();
-                        ui.text_styled(
-                            S::default().no_wrap(),
-                            "jei_sidebar.page",
-                            &[Arg::Int((fav_page + 1) as i64), Arg::Int(total_fav_pages as i64)],
-                        );
-                        ui.spacer();
-                        ui.button(
-                            "jei_sidebar.next",
-                            S::default().size(SLOT, SLOT).pad(1.0).disabled(fav_page + 1 >= total_fav_pages),
-                            move |_| {
-                                let mut st = state();
-                                if st.fav_page + 1 < total_fav_pages {
-                                    st.fav_page += 1;
-                                    st.rebuild = true;
-                                }
-                            },
-                        );
-                    });
-                });
-            }
         });
     });
 
