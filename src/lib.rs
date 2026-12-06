@@ -16,12 +16,11 @@ const COLUMNS: usize = 5;
 const ROWS: usize = 6;
 const PER_PAGE: usize = COLUMNS * ROWS;
 const SLOT: f32 = 22.0;
+const WIDE_PANEL_W: f32 = GRID_W * 2.0 + GAP + PAD * 2.0;
 const GAP: f32 = 2.0;
 const PAD: f32 = 4.0;
 const GRID_W: f32 = COLUMNS as f32 * SLOT + (COLUMNS as f32 - 1.0) * GAP;
 const PANEL_W: f32 = GRID_W + PAD * 2.0;
-const WIDE_PANEL_W: f32 = GRID_W * 2.0 + GAP + PAD * 2.0;
-
 static DUMMY: Menu = Menu::named("jei_sidebar_rebuild");
 static FAV_TOGGLE_ELEMENT: HudElement = HudElement::named("jei_sidebar_fav_toggle");
 static CRAFTING_KIND: RecipeKind = RecipeKind::named("base:crafting");
@@ -579,7 +578,7 @@ fn quick_craft_tick(ctx: &MenuCtx) {
         let mut pending = PENDING_CRAFT.lock().unwrap_or_else(|e| e.into_inner());
         pending.retain(|(p, _, _)| *p != player);
     }
-    let ok = fill_craft(ctx, &craft);
+    fill_craft(ctx, &craft);
 }
 
 fn open_grid(menu: Option<abi::OpenMenu>) -> (u32, u32) {
@@ -628,35 +627,36 @@ fn filtered_items(search: &str) -> Vec<u32> {
     out
 }
 
+fn activate_item(id: u32, run_dir: &str) {
+    let mut st = state();
+    let mut changed = false;
+    if st.selecting {
+        if let Some(pos) = st.favorites.iter().position(|&x| x == id) {
+            st.favorites.remove(pos);
+        } else {
+            st.favorites.push(id);
+        }
+        st.rebuild = true;
+        changed = true;
+    } else {
+        st.pending_recipe = id;
+    }
+    if changed {
+        FAV_REVISION.fetch_add(1, Ordering::SeqCst);
+        let dir = format!("{}/config", run_dir);
+        let _ = std::fs::create_dir_all(&dir);
+        let path = format!("{}/jei_sidebar_favorites.txt", dir);
+        let contents: String = st.favorites.iter().map(|id| id.to_string()).collect::<Vec<_>>().join("\n");
+        drop(st);
+        let _ = std::fs::write(&path, contents);
+    }
+}
+
 fn make_item_button(ui: &mut Ui, id: u32) {
     ui.button_content(
         S::default().class("tab").size(SLOT, SLOT).pad(1.0),
         id,
-        move |c, item_id| {
-            let mut st = state();
-            let mut changed = false;
-            if st.selecting {
-                if let Some(pos) = st.favorites.iter().position(|&x| x == item_id) {
-                    st.favorites.remove(pos);
-                } else {
-                    st.favorites.push(item_id);
-                }
-                st.rebuild = true;
-                changed = true;
-            } else {
-                st.pending_recipe = item_id;
-            }
-            if changed {
-                FAV_REVISION.fetch_add(1, Ordering::SeqCst);
-                let rd = c.client().run_dir();
-                let dir = format!("{}/config", rd);
-                let _ = std::fs::create_dir_all(&dir);
-                let path = format!("{}/jei_sidebar_favorites.txt", dir);
-                let contents: String = st.favorites.iter().map(|id| id.to_string()).collect::<Vec<_>>().join("\n");
-                drop(st);
-                let _ = std::fs::write(&path, contents);
-            }
-        },
+        move |c, item_id| activate_item(item_id, &c.client().run_dir()),
         |ui| ui.item(id, 1, S::default().size(16.0, 16.0)),
     );
 }
@@ -776,12 +776,7 @@ fn init(r: &mut Registry) {
         }
         let start = page * PER_PAGE;
 
-        // Favorites pagination
-        let total_fav_pages = if favorites.is_empty() {
-            1
-        } else {
-            (favorites.len() + PER_PAGE - 1) / PER_PAGE
-        };
+        let total_fav_pages = if favorites.is_empty() { 1 } else { (favorites.len() + PER_PAGE - 1) / PER_PAGE };
         let fav_page = fav_page.min(total_fav_pages - 1);
         {
             let mut st = state();
@@ -790,7 +785,6 @@ fn init(r: &mut Registry) {
             }
         }
         let fav_start = fav_page * PER_PAGE;
-
         let show_fav_col = !favorites.is_empty() && show_favorites;
 
         let mut panel_style = S::row();
@@ -870,7 +864,7 @@ fn init(r: &mut Registry) {
                 });
             });
 
-            // Favorites grid (shown when non-empty and visible), right column
+            // Favorites column (right, same size as the search grid).
             if show_fav_col {
                 ui.column(S::column().gap(GAP).w(GRID_W), |ui| {
                     ui.text("jei_sidebar.favorites");
@@ -881,15 +875,12 @@ fn init(r: &mut Registry) {
                                     let idx = fav_start + row * COLUMNS + col;
                                     match favorites.get(idx) {
                                         Some(&id) => make_item_button(ui, id),
-                                        None => {
-                                            ui.column(S::default().size(SLOT, SLOT), |_| {});
-                                        }
+                                        None => ui.column(S::default().size(SLOT, SLOT), |_| {}),
                                     }
                                 }
                             });
                         }
                     });
-                    // Favorites pagination
                     ui.row(S::row().gap(GAP).w(GRID_W).h(SLOT), |ui| {
                         ui.button(
                             "jei_sidebar.prev",
