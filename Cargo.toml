@@ -1,15 +1,21 @@
 [package]
 name = "jei_sidebar"
-version.workspace = true
-edition.workspace = true
-license.workspace = true
+version = "26.12.2"
+edition = "2024"
+license = "MPL-2.0"
+description = "Jei-style item browser sidebar for Weft 26.12.2"
 
 [lib]
 crate-type = ["cdylib"]
 
 [dependencies]
-weft_sdk.workspace = true
+weft_sdk = { path = "../../weft 26.12.2/crates/sdk" }
 regex-lite = "0.1"
 
 [package.metadata.weft]
 dist = false
+
+[workspace]
+
+[profile.release]
+debug = "line-tables-only"
